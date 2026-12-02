@@ -67,6 +67,8 @@ export const bookingRequestSchema = z
       access_instructions: trimmed(1000).optional().default(""),
       parking_instructions: trimmed(500).optional().default(""),
       notes: trimmed(1000).optional().default(""),
+      /** Optional: the name of whoever referred them, so the owner can thank (and reward) them. */
+      referred_by: trimmed(120).optional().default(""),
       consent: z.literal(true, { message: "Please agree so we can contact you about this booking" }),
     }),
     /** Property photos uploaded beforehand; each key proves this browser uploaded it. */

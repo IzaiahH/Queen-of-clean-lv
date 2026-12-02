@@ -13,6 +13,7 @@ export const customerInputSchema = z.object({
   status: z.enum(["lead", "active", "inactive", "archived", "unverified"]),
   preferences: z.string().max(3000),
   private_notes: z.string().max(5000),
+  referred_by: z.string().trim().max(120).default(""),
   source: z.enum(["website", "admin", "import", "referral"]).default("admin"),
   marketing_consent: z.boolean().default(false),
 });
@@ -93,9 +94,9 @@ export async function getCustomerProfile(id: string) {
   const [c] = await sql<{
     id: string; full_name: string; email: string | null; phone: string | null; preferred_contact: string; status: string; customer_since: string | null;
     preferences: string; private_notes: string; source: string; marketing_consent: boolean; booking_comms_consent: boolean; merged_into_id: string | null; created_at: Date;
-    preferred_frequency: string | null; import_ref: string | null;
+    preferred_frequency: string | null; import_ref: string | null; referred_by: string;
   }[]>`select id, full_name, email, phone, preferred_contact, status, customer_since::text, preferences, private_notes, source, marketing_consent, booking_comms_consent, merged_into_id, created_at,
-              preferred_frequency, import_ref from customers where id = ${id}`;
+              preferred_frequency, import_ref, referred_by from customers where id = ${id}`;
   if (!c) return null;
   const [properties, appointments, quotes, series, comms, payments, duplicates, messages] = await Promise.all([
     sql<(PropertyEdit & { id: string; area: string | null; appt_count: number })[]>`
@@ -161,8 +162,8 @@ export async function createCustomer(actor: Actor, input: CustomerInput, propert
   const p = property ? propertyEditSchema.parse(property) : null;
   return db().begin(async (tx) => {
     const [row] = await tx<{ id: string }[]>`
-      insert into customers (full_name, email, phone, preferred_contact, status, preferences, private_notes, source, marketing_consent, customer_since)
-      values (${c.full_name}, ${c.email}, ${c.phone}, ${c.preferred_contact}, ${c.status}, ${c.preferences}, ${c.private_notes}, ${c.source}, ${c.marketing_consent},
+      insert into customers (full_name, email, phone, preferred_contact, status, preferences, private_notes, referred_by, source, marketing_consent, customer_since)
+      values (${c.full_name}, ${c.email}, ${c.phone}, ${c.preferred_contact}, ${c.status}, ${c.preferences}, ${c.private_notes}, ${c.referred_by}, ${c.referred_by && c.source === "admin" ? "referral" : c.source}, ${c.marketing_consent},
               ${c.status === "active" ? new Date() : null})
       returning id`;
     if (p) await insertProperty(tx, row.id, p);
@@ -175,7 +176,7 @@ export async function updateCustomer(actor: Actor, id: string, input: CustomerIn
   const c = customerInputSchema.parse(input);
   await db()`
     update customers set full_name = ${c.full_name}, email = ${c.email}, phone = ${c.phone}, preferred_contact = ${c.preferred_contact}, status = ${c.status},
-           preferences = ${c.preferences}, private_notes = ${c.private_notes}, marketing_consent = ${c.marketing_consent},
+           preferences = ${c.preferences}, private_notes = ${c.private_notes}, referred_by = ${c.referred_by}, marketing_consent = ${c.marketing_consent},
            customer_since = case when ${c.status} = 'active' then coalesce(customer_since, current_date) else customer_since end
      where id = ${id}`;
   await audit(actor, "customer.update", "customer", id);

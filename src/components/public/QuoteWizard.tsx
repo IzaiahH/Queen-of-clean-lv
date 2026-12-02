@@ -89,6 +89,7 @@ type State = {
   parking_instructions: string;
   photos: UploadedPhoto[];
   notes: string;
+  referred_by: string;
   consent: boolean;
   mode: "book" | "quote_only";
 };
@@ -131,6 +132,7 @@ const initial = (service: string | null): State => ({
   parking_instructions: "",
   photos: [],
   notes: "",
+  referred_by: "",
   consent: false,
   mode: "book",
 });
@@ -346,6 +348,7 @@ export function QuoteWizard({ catalog, initialService, initialFrequency = null }
         access_instructions: s.access_instructions,
         parking_instructions: s.parking_instructions,
         notes: s.notes,
+        referred_by: s.referred_by,
         consent: s.consent,
       },
       photos: s.photos.map(({ id, key }) => ({ id, key })),
@@ -738,6 +741,9 @@ export function QuoteWizard({ catalog, initialService, initialFrequency = null }
                 </>
               )}
               <PhotoUploader photos={s.photos} onChange={(update) => setS((p) => ({ ...p, photos: update(p.photos) }))} />
+              <Field label="Did someone refer you?" optional hint="Tell us their name so we can thank them.">
+                {(p) => <input {...p} className="input" maxLength={120} autoComplete="off" value={s.referred_by} onChange={(e) => set("referred_by", e.target.value)} />}
+              </Field>
               <Field label="Notes for our team" optional>
                 {(p) => <textarea {...p} className="input" rows={3} maxLength={1000} value={s.notes} onChange={(e) => set("notes", e.target.value)} />}
               </Field>

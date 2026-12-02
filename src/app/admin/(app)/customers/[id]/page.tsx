@@ -50,11 +50,11 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={`Customer · ${p.c.source === "import" ? "Imported" : p.c.source === "website" ? "From website" : "Added by staff"}`} title={p.c.full_name}
+      <PageHeader eyebrow={`Customer · ${p.c.source === "import" ? "Imported" : p.c.source === "website" ? "From website" : p.c.source === "referral" ? "Referral" : "Added by staff"}`} title={p.c.full_name}
         actions={canEdit ? <>
           <BookFromProfile customer={hit} tz={tz} services={opts.services} cleaners={opts.cleaners} />
           {can(user.role, "quotes.edit") && <Link href={`/admin/quotes/new?customer=${p.c.id}`} className="btn btn-outline btn-sm">New quote</Link>}
-          <EditCustomerButton id={p.c.id} initial={{ full_name: p.c.full_name, email: p.c.email ?? "", phone: p.c.phone ?? "", preferred_contact: p.c.preferred_contact as "email", status: p.c.status as "active" | "unverified", preferences: p.c.preferences, private_notes: p.c.private_notes, marketing_consent: p.c.marketing_consent }} />
+          <EditCustomerButton id={p.c.id} initial={{ full_name: p.c.full_name, email: p.c.email ?? "", phone: p.c.phone ?? "", preferred_contact: p.c.preferred_contact as "email", status: p.c.status as "active" | "unverified", preferences: p.c.preferences, private_notes: p.c.private_notes, referred_by: p.c.referred_by, marketing_consent: p.c.marketing_consent }} />
           {can(user.role, "customers.merge") && <MergeButton keepId={p.c.id} keepName={p.c.full_name} suggestions={p.duplicates} />}
           <CustomerStatusButtons id={p.c.id} status={p.c.status} />
         </> : undefined}>
@@ -123,6 +123,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
             <h2 className="text-2xl font-semibold">Preferences & notes</h2>
             <dl className="mt-3 space-y-3 text-sm">
               {p.c.preferred_frequency && <div><dt className="font-semibold">Preferred frequency</dt><dd className="text-muted">{p.c.preferred_frequency === "one_time" ? "One time" : frequencyLabel(p.c.preferred_frequency as "weekly")}</dd></div>}
+              <div><dt className="font-semibold">Referred by</dt><dd className="text-muted">{p.c.referred_by || "—"}</dd></div>
               <div><dt className="font-semibold">Preferences</dt><dd className="whitespace-pre-wrap text-muted">{p.c.preferences || "—"}</dd></div>
               <div><dt className="font-semibold">Private notes (staff only)</dt><dd className="whitespace-pre-wrap text-muted">{p.c.private_notes || "—"}</dd></div>
               <div><dt className="font-semibold">Marketing emails</dt><dd className="text-muted">{p.c.marketing_consent ? "Agreed" : "Not agreed"}</dd></div>

@@ -29,7 +29,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const customer = q.customer_id ? await db()<{ id: string; label: string; address: string; has_address: boolean }[]>`
     select id, label, concat_ws(', ', address_line1, unit, city) as address, address_line1 is not null as has_address from properties where customer_id = ${q.customer_id} order by is_primary desc`
     .then((props) => ({ id: q.customer_id!, full_name: q.customer_name ?? "", email: q.customer_email, phone: q.customer_phone, properties: Array.from(props).map((p) => ({ ...p })), last_price: null, last_minutes: null })) : null;
-  const inputs = q.inputs as { bedrooms?: number; full_baths?: number; half_baths?: number; sqft?: number | null; condition?: Condition | null; pets?: number; area?: string | null; staff_notes?: string; special_requests?: string; recently_cleaned?: string; move_type?: keyof typeof MOVE_TYPE_LABELS | null; flooring?: (keyof typeof FLOORING_LABELS)[]; occupancy?: string; property_type?: string };
+  const inputs = q.inputs as { bedrooms?: number; full_baths?: number; half_baths?: number; sqft?: number | null; condition?: Condition | null; pets?: number; area?: string | null; staff_notes?: string; special_requests?: string; recently_cleaned?: string; move_type?: keyof typeof MOVE_TYPE_LABELS | null; flooring?: (keyof typeof FLOORING_LABELS)[]; occupancy?: string; property_type?: string; referred_by?: string };
   const amount = q.override_cents ?? q.estimate_cents;
 
   return (
@@ -75,6 +75,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
             {inputs.flooring && inputs.flooring.length > 0 && <><dt className="text-muted">Flooring</dt><dd>{inputs.flooring.map((f) => FLOORING_LABELS[f] ?? f).join(", ")}</dd></>}
             {inputs.occupancy && <><dt className="text-muted">Household</dt><dd>{inputs.occupancy}</dd></>}
             <dt className="text-muted">Area</dt><dd>{inputs.area ?? "Outside listed areas"}</dd>
+            {inputs.referred_by && <><dt className="text-muted">Referred by</dt><dd>{inputs.referred_by}</dd></>}
             <dt className="text-muted">Address</dt><dd>{q.has_address ? q.address : "—"}</dd>
             <dt className="text-muted">Est. time</dt><dd>{minutesLabel(q.estimated_minutes)}</dd>
             <dt className="text-muted">Created</dt><dd>{formatDateTime(q.created_at, tz)}</dd>

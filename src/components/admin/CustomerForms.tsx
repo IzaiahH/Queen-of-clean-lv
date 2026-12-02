@@ -10,7 +10,7 @@ import { useAction } from "@/components/ui/useAction";
 
 export type CustomerFormValue = {
   full_name: string; email: string; phone: string; preferred_contact: "email" | "phone" | "text"; status: "lead" | "active" | "inactive" | "archived" | "unverified";
-  preferences: string; private_notes: string; marketing_consent: boolean;
+  preferences: string; private_notes: string; referred_by: string; marketing_consent: boolean;
 };
 export type PropertyFormValue = {
   label: string; address_line1: string; unit: string; city: string; state: string; zip: string; property_type: "house" | "townhome" | "condo" | "apartment" | "other";
@@ -18,7 +18,7 @@ export type PropertyFormValue = {
   access_instructions: string; special_requirements: string; is_primary: boolean;
 };
 
-export const EMPTY_CUSTOMER: CustomerFormValue = { full_name: "", email: "", phone: "", preferred_contact: "email", status: "active", preferences: "", private_notes: "", marketing_consent: false };
+export const EMPTY_CUSTOMER: CustomerFormValue = { full_name: "", email: "", phone: "", preferred_contact: "email", status: "active", preferences: "", private_notes: "", referred_by: "", marketing_consent: false };
 export const EMPTY_PROPERTY: PropertyFormValue = {
   label: "Home", address_line1: "", unit: "", city: "Las Vegas", state: "NV", zip: "", property_type: "house", bedrooms: "", full_baths: "", half_baths: "0", sqft: "",
   pets: "", condition: "", access_instructions: "", special_requirements: "", is_primary: true,
@@ -45,6 +45,7 @@ function CustomerFields({ v, set, errors = {} }: { v: CustomerFormValue; set: (v
         <select {...invalid(errors, "status")} className="input" value={v.status} onChange={(e) => set({ ...v, status: e.target.value as "active" })}><option value="lead">Lead</option><option value="unverified">Existing client — verify current status</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="archived">Archived</option></select>
       <FieldMessage fields={errors} name="status" /></label>
       <label className="sm:col-span-2"><span className="field-label">Preferences <span className="font-normal text-muted">(products, rooms to skip, how they like things)</span></span><textarea {...invalid(errors, "preferences")} className="input" rows={2} maxLength={3000} value={v.preferences} onChange={(e) => set({ ...v, preferences: e.target.value })} /><FieldMessage fields={errors} name="preferences" /></label>
+      <label className="sm:col-span-2"><span className="field-label">Referred by <span className="font-normal text-muted">(optional)</span></span><input {...invalid(errors, "referred_by")} className="input" maxLength={120} value={v.referred_by} onChange={(e) => set({ ...v, referred_by: e.target.value })} placeholder="Name of the person who referred them" /><FieldMessage fields={errors} name="referred_by" /></label>
       <label className="sm:col-span-2"><span className="field-label">Private notes <span className="font-normal text-muted">(staff only)</span></span><textarea {...invalid(errors, "private_notes")} className="input" rows={2} maxLength={5000} value={v.private_notes} onChange={(e) => set({ ...v, private_notes: e.target.value })} /><FieldMessage fields={errors} name="private_notes" /></label>
       <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={v.marketing_consent} onChange={(e) => set({ ...v, marketing_consent: e.target.checked })} />Agreed to occasional marketing emails</label>
     </div>
@@ -81,7 +82,7 @@ export function PropertyFields({ v, set, errors = {} }: { v: PropertyFormValue; 
 const FIELD_LABELS: Record<string, string> = {
   full_name: "Full name", email: "Email", phone: "Phone", label: "Label", address_line1: "Street address", unit: "Unit",
   city: "City", state: "State", zip: "ZIP", bedrooms: "Beds", full_baths: "Full baths", half_baths: "Half baths", sqft: "Sq ft",
-  pets: "Pets", access_instructions: "Access instructions", special_requirements: "Special requirements",
+  pets: "Pets", referred_by: "Referred by", access_instructions: "Access instructions", special_requirements: "Special requirements",
 };
 
 export function NewCustomerButton({ initiallyOpen = false }: { initiallyOpen?: boolean }) {

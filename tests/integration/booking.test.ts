@@ -64,6 +64,17 @@ describe("public booking", () => {
     expect(n).toBe(2);
   });
 
+  it("records who referred a new customer, on the customer and the quote", async () => {
+    const req = bookingRequest(null, { email: "ref@example.test", name: "Riley Example" });
+    req.contact.referred_by = "Casey Example";
+    const r = await submitBookingRequest(req);
+    expect(r.ok).toBe(true);
+    const [c] = await db()<{ referred_by: string; source: string }[]>`select referred_by, source from customers where email = 'ref@example.test'`;
+    expect(c).toEqual({ referred_by: "Casey Example", source: "referral" });
+    const [q] = await db()<{ ref: string }[]>`select inputs->>'referred_by' as ref from quotes q join customers c on c.id = q.customer_id where c.email = 'ref@example.test'`;
+    expect(q.ref).toBe("Casey Example");
+  });
+
   it("frees the slot when an appointment is cancelled", async () => {
     const start = weekdayAt(8, 10);
     const first = await submitBookingRequest(bookingRequest(start));

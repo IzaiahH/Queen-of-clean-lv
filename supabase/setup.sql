@@ -688,6 +688,12 @@ create policy customer_rates_office_read on customer_rates for select to authent
   using (public.app_role() = 'office');
 insert into schema_migrations (name) values ('20261124000000_customer_rates.sql');
 
+-- ── migration 20261202000000_referrals.sql ──
+-- Referral tracking: who sent this customer to us.
+-- Additive: one column with an empty default; nothing existing changes.
+alter table customers add column if not exists referred_by text not null default '';
+insert into schema_migrations (name) values ('20261202000000_referrals.sql');
+
 -- ── base catalog, service areas and first prices ──
 insert into services (slug, name, short_description, description, includes, excludes, kind, allowed_frequencies, requires_review, active, sort) values ('recurring', 'Recurring Residential Cleaning', 'Weekly, every-two-weeks, or monthly visits that keep your home consistently clean.', 'Our core service. Choose weekly, every-two-weeks or monthly visits and we keep your home at the same standard every time, following the same checklist and the notes you''ve given us about your home.
 

@@ -39,8 +39,8 @@ async function matchOrCreateCustomer(tx: Tx, c: BookingRequest["contact"], statu
     return { id: existing.id, returning: existing.has_completed, created: false };
   }
   const [row] = await tx<{ id: string }[]>`
-    insert into customers (full_name, email, phone, preferred_contact, status, source, booking_comms_consent)
-    values (${c.full_name}, ${c.email}, ${c.phone}, ${c.preferred_contact}, ${status}, 'website', true)
+    insert into customers (full_name, email, phone, preferred_contact, status, source, booking_comms_consent, referred_by)
+    values (${c.full_name}, ${c.email}, ${c.phone}, ${c.preferred_contact}, ${status}, ${c.referred_by ? "referral" : "website"}, true, ${c.referred_by})
     returning id`;
   return { id: row.id, returning: false, created: true };
 }
@@ -97,6 +97,7 @@ export async function submitBookingRequest(req: BookingRequest): Promise<Booking
     special_requests: req.property.special_requests,
     zip: req.property.zip,
     preferred_window: req.schedule.preferred_window,
+    referred_by: req.contact.referred_by,
   };
 
   try {
