@@ -34,6 +34,7 @@ export type WizardCatalog = {
   policies: { cancellation: string; reschedule: string };
   responseTime: string;
   businessName: string;
+  payments?: { deposit_cents: number; late_fee_percent: number; notice_hours: number } | null;
 };
 
 type Estimate = {
@@ -137,7 +138,7 @@ const initial = (service: string | null): State => ({
   mode: "book",
 });
 
-type Result = { kind: "appointment" | "quote"; reference: string; status: string; manage_url: string | null; quote_url: string | null; email: string | null };
+type Result = { kind: "appointment" | "quote"; reference: string; status: string; manage_url: string | null; quote_url: string | null; email: string | null; deposit_url?: string | null; deposit_cents?: number | null };
 
 export function QuoteWizard({ catalog, initialService, initialFrequency = null }: { catalog: WizardCatalog; initialService: string | null; initialFrequency?: string | null }) {
   const validInitial = catalog.services.some((s) => s.slug === initialService) ? initialService : null;
@@ -755,6 +756,13 @@ export function QuoteWizard({ catalog, initialService, initialFrequency = null }
                 </span>
               </label>
               {errors.consent && <p className="field-error" role="alert">{errors.consent}</p>}
+              {catalog.payments && (
+                <p className="text-xs text-muted">
+                  Payment: {catalog.payments.deposit_cents > 0 ? `new customers pay a $${(catalog.payments.deposit_cents / 100).toFixed(0)} deposit after booking (it counts toward the bill and is refunded with ${catalog.payments.notice_hours}+ hours' notice). ` : ""}
+                  Your card is saved with Stripe and charged after each cleaning. Late cancellations and lockouts may be charged up to {catalog.payments.late_fee_percent}% of the visit. See our{" "}
+                  <Link href="/terms" className="underline" target="_blank">terms</Link>.
+                </p>
+              )}
               <div aria-hidden className="absolute -left-[9999px] h-0 overflow-hidden">
                 <label>Website<input id="qoc-website" tabIndex={-1} autoComplete="off" defaultValue="" /></label>
               </div>
@@ -1129,8 +1137,15 @@ function Confirmation({ result, catalog }: { result: Result; catalog: WizardCata
               ? "We couldn't send the confirmation email, but your request is saved. Save your reference number."
               : "Save your reference number — we'll contact you using the details you provided."}
         </p>
+        {result.deposit_url && result.deposit_cents ? (
+          <div className="mt-6 rounded-sm border border-gold/40 bg-champagne/20 p-4 text-left text-sm">
+            <p className="font-semibold">Hold your time with a ${(result.deposit_cents / 100).toFixed(0)} deposit</p>
+            <p className="mt-1 text-muted">It counts toward your bill and is refunded if you cancel with enough notice. Your card is saved securely with Stripe and charged after each cleaning.</p>
+            <a href={result.deposit_url} className="btn btn-dark mt-3 inline-flex">Pay ${(result.deposit_cents / 100).toFixed(0)} deposit</a>
+          </div>
+        ) : null}
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-          {result.manage_url && <Link href={result.manage_url} className="btn btn-dark">View or change my request</Link>}
+          {result.manage_url && <Link href={result.manage_url} className={result.deposit_url ? "btn btn-outline" : "btn btn-dark"}>View or change my request</Link>}
           {result.quote_url && <a href={result.quote_url} className="btn btn-dark">View my quote</a>}
           <Link href="/" className="btn btn-outline">Back to home</Link>
         </div>

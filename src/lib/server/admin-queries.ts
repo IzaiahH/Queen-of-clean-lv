@@ -48,7 +48,7 @@ export async function financeTotals(r: Range) {
     estimated_expenses_cents: row.est_expenses,
   });
   const [bal] = await sql<{ outstanding: number; tracked: boolean }[]>`
-    select coalesce(sum(greatest(j.revenue_cents - coalesce((select sum(p.amount_cents) from payments p where p.appointment_id = a.id),0), 0)),0)::int as outstanding,
+    select coalesce(sum(greatest(j.revenue_cents - coalesce((select sum(p.amount_cents - p.refunded_cents) from payments p where p.appointment_id = a.id),0), 0)),0)::int as outstanding,
            exists (select 1 from payments) as tracked
       from appointments a join job_records j on j.appointment_id = a.id
      where a.status = 'completed' and a.payment_status in ('unpaid','partial')`;
@@ -161,7 +161,7 @@ export async function customerFinancials(customerId: string) {
     select coalesce(sum(j.revenue_cents),0)::int as completed_revenue,
            coalesce(sum((select sum(l.pay_cents) from labor_records l where l.appointment_id = a.id)),0)::int as labor,
            coalesce(sum(j.supplies_cents),0)::int as supplies, coalesce(sum(j.other_cost_cents),0)::int as other,
-           (select coalesce(sum(amount_cents),0)::int from payments where customer_id = ${customerId}) as paid,
+           (select coalesce(sum(amount_cents - refunded_cents),0)::int from payments where customer_id = ${customerId}) as paid,
            count(j.*)::int as completed_count
       from appointments a join job_records j on j.appointment_id = a.id
      where a.customer_id = ${customerId} and a.status = 'completed'`;

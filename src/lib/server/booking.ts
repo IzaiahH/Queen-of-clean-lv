@@ -7,6 +7,7 @@ import { FREQUENCY_LABELS } from "@/lib/pricing/rules";
 import { MOVE_TYPE_LABELS, type BookingRequest } from "@/lib/validation/booking";
 import { attachPropertyPhotos } from "./images";
 import { CUSTOMER_ACTOR, audit } from "./audit";
+import { requestDepositIfNeeded } from "./payments";
 import { appUrl, sendTemplatedEmail, type SendResult } from "./email";
 import { insertQuote, priceFromProperty } from "./quotes";
 import { isExclusionViolation, loadScheduleContext, lockSchedule, recordChange } from "./schedule";
@@ -21,6 +22,8 @@ export type BookingOutcome =
       reference: string;
       status: string;
       manage_url: string | null;
+      deposit_url?: string | null;
+      deposit_cents?: number | null;
       quote_url: string | null;
       duplicate: boolean;
       email: SendResult["status"] | null;
@@ -200,6 +203,7 @@ export async function submitBookingRequest(req: BookingRequest): Promise<Booking
 
     const a = out.appointment;
     const manageUrl = appUrl(`/manage/${a.manageToken}`);
+    const deposit = await requestDepositIfNeeded(a.id, a.manageToken);
     const dateTime = formatDateTime(a.start.toJSDate(), tz);
     const email = await sendTemplatedEmail(a.status === "confirmed" ? "booking_confirmed" : "request_received", req.contact.email, {
       first_name: firstName, reference: a.reference, service: priced.serviceName, date_time: dateTime, estimate, price: estimate,
@@ -209,7 +213,7 @@ export async function submitBookingRequest(req: BookingRequest): Promise<Booking
       reference: a.reference, service: priced.serviceName, date_time: dateTime, customer_name: req.contact.full_name, estimate,
       review_reasons: result.review_reasons.join("; ") || "None", admin_url: appUrl(`/admin/appointments/${a.id}`),
     }, { customer_id: out.customer.id, appointment_id: a.id });
-    return { ok: true, kind: "appointment", reference: a.reference, status: a.status, manage_url: `/manage/${a.manageToken}`, quote_url: null, duplicate: false, email: email.status };
+    return { ok: true, kind: "appointment", reference: a.reference, status: a.status, manage_url: `/manage/${a.manageToken}`, quote_url: null, duplicate: false, email: email.status, deposit_url: deposit?.url ?? null, deposit_cents: deposit?.amount_cents ?? null };
   } catch (e) {
     if (isExclusionViolation(e)) {
       return { ok: false, slot_taken: true, field: "schedule.slot_start", error: "Sorry — that time was just taken. Please choose another time." };

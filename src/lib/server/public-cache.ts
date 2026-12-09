@@ -14,7 +14,8 @@ import { loadSettings } from "@/lib/server/settings";
 export const PUBLIC_DATA_TAG = "public-site-data";
 const opts = { tags: [PUBLIC_DATA_TAG], revalidate: 300 };
 
-const settingsCached = unstable_cache(() => loadSettings(), ["public-settings-v1"], opts);
+// Bump the "-vN" key whenever the settings shape changes, so an older cached copy is never served.
+const settingsCached = unstable_cache(() => loadSettings(), ["public-settings-v2"], opts);
 const servicesCached = unstable_cache(() => listServices(undefined, true), ["public-services-v1"], opts);
 const addonsCached = unstable_cache(() => listAddons(undefined, true), ["public-addons-v1"], opts);
 const pricingCached = unstable_cache(async () => {

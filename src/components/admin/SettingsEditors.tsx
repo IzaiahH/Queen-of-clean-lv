@@ -189,6 +189,35 @@ export function PolicySettings({ initial }: { initial: Settings["policies"] }) {
   );
 }
 
+export function PaymentSettings({ initial, stripeReady, webhookReady, testMode }: { initial: Settings["payments"]; stripeReady: boolean; webhookReady: boolean; testMode: boolean }) {
+  const [v, setV] = useState(initial);
+  const [deposit, setDeposit] = useState(centsToInput(initial.deposit_cents));
+  const { save, pending } = useSave("payments");
+  const ready = stripeReady && webhookReady;
+  return (
+    <div className="space-y-4">
+      <p className={`rounded-[var(--radius-control)] border p-3 text-sm ${ready ? "border-status-completed/40 bg-status-completed-bg text-status-completed" : "border-status-pending/40 bg-status-pending-bg text-status-pending"}`}>
+        {ready
+          ? `Stripe is connected${testMode ? " in test mode: no real money moves. Use card 4242 4242 4242 4242 with any future date and CVC." : " with live keys. Real cards will be charged."}`
+          : `Stripe isn't connected yet. Card payments stay off until ${[!stripeReady && "STRIPE_SECRET_KEY", !webhookReady && "STRIPE_WEBHOOK_SECRET"].filter(Boolean).join(" and ")} ${stripeReady !== webhookReady ? "is" : "are"} set on the server.`}
+      </p>
+      <Check label="Take card payments online" checked={v.enabled} onChange={(x) => setV({ ...v, enabled: x })} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block"><span className="field-label">Deposit for new customers ($)</span>
+          <input className="input" inputMode="decimal" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
+          <span className="field-hint">Asked of customers without a saved card when they book. It counts toward the bill. 0 turns deposits off.</span>
+        </label>
+        <NumberField label="Late cancellation / lockout fee (% of visit)" value={v.late_fee_percent} max={100} onChange={(x) => setV({ ...v, late_fee_percent: x })} hint="Charged only when you press the button on an appointment. The deposit counts toward it." />
+      </div>
+      <p className="text-xs text-muted">After a job is marked complete, the customer&apos;s saved card is charged for what&apos;s still owed and Stripe emails a receipt. If there&apos;s no card or it&apos;s declined, the customer gets an emailed payment link instead. Cash, Zelle and other payments can still be recorded by hand.</p>
+      <SaveBar pending={pending} onSave={() => {
+        const cents = parseMoneyToCents(deposit);
+        save({ ...v, deposit_cents: cents ?? v.deposit_cents });
+      }} />
+    </div>
+  );
+}
+
 export function NotificationSettings({ initial, emailReady, templates }: { initial: Settings["notifications"]; emailReady: boolean; templates: Settings["email_templates"] }) {
   const [v, setV] = useState(initial);
   const [emails, setEmails] = useState(initial.admin_emails.join(", "));

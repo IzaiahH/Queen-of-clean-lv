@@ -115,8 +115,8 @@ export async function getCustomerProfile(id: string) {
       select id, frequency, interval_days, status, price_cents, start_time::text, anchor_date::text, service_slug from recurring_series where customer_id = ${id} order by created_at desc`,
     sql<{ id: string; template: string; subject: string; status: string; error: string | null; created_at: Date }[]>`
       select id, template, subject, status, error, created_at from communications where customer_id = ${id} order by created_at desc limit 50`,
-    sql<{ id: string; amount_cents: number; method: string; received_at: Date; notes: string; appointment_id: string | null }[]>`
-      select id, amount_cents, method, received_at, notes, appointment_id from payments where customer_id = ${id} order by received_at desc`,
+    sql<{ id: string; amount_cents: number; refunded_cents: number; kind: string; online: boolean; method: string; received_at: Date; notes: string; appointment_id: string | null }[]>`
+      select id, amount_cents, refunded_cents, kind, stripe_payment_intent_id is not null as online, method, received_at, notes, appointment_id from payments where customer_id = ${id} order by received_at desc`,
     findDuplicates(sql, { id, email: c.email, phone: c.phone, full_name: c.full_name }),
     c.email ? sql<{ id: string; message: string; status: string; created_at: Date }[]>`select id, message, status, created_at from contact_messages where lower(email) = lower(${c.email}) order by created_at desc limit 20` : Promise.resolve([]),
   ]);

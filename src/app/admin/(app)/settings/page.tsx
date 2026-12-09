@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/admin/AdminShell";
 import {
-  BookingSettings, BusinessSettings, NotificationSettings, OperationsSettings, PolicySettings, RetryEmailButton, TeamEditor, TestimonialsEditor,
+  BookingSettings, BusinessSettings, NotificationSettings, OperationsSettings, PaymentSettings, PolicySettings, RetryEmailButton, TeamEditor, TestimonialsEditor,
 } from "@/components/admin/SettingsEditors";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { authProvider, requirePage } from "@/lib/auth/session";
@@ -18,7 +18,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const user = await requirePage("settings.edit");
   const canTeam = can(user.role, "users.manage");
   const tabs = [
-    ["business", "Business"], ["booking", "Booking"], ["policies", "Policies"], ["notifications", "Emails"],
+    ["business", "Business"], ["booking", "Booking"], ["policies", "Policies"], ["payments", "Payments"], ["notifications", "Emails"],
     ["operations", "Operations"], ["testimonials", "Testimonials"], ...(canTeam ? [["team", "Team logins"]] : []),
   ] as const;
   const requested = (await searchParams).tab ?? "business";
@@ -38,6 +38,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       {tab === "business" && <BusinessSettings initial={settings.business} />}
       {tab === "booking" && <BookingSettings initial={settings.booking} />}
       {tab === "policies" && <PolicySettings initial={settings.policies} />}
+      {tab === "payments" && (
+        <PaymentSettings initial={settings.payments} stripeReady={Boolean(process.env.STRIPE_SECRET_KEY)} webhookReady={Boolean(process.env.STRIPE_WEBHOOK_SECRET)} testMode={(process.env.STRIPE_SECRET_KEY ?? "").startsWith("sk_test_")} />
+      )}
       {tab === "notifications" && <EmailsTab settings={settings} tz={tz} />}
       {tab === "operations" && <OperationsSettings recurring={settings.recurring} privacy={settings.privacy} />}
       {tab === "testimonials" && <TestimonialsTab />}

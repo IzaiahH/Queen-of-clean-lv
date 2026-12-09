@@ -8,13 +8,13 @@ export async function appointmentByToken(token: string) {
   const [a] = await db()<{
     id: string; reference: string; status: string; starts_at: Date; ends_at: Date; estimated_minutes: number; agreed_price_cents: number;
     service_slug: string; service_name: string; customer_first: string; address: string; frequency: string; customer_notes: string;
-    open_request: string | null; requires_review: boolean;
+    open_request: string | null; requires_review: boolean; deposit_status: string;
   }[]>`
     select a.id, a.reference, a.status, a.starts_at, a.ends_at, a.estimated_minutes, a.agreed_price_cents, a.service_slug,
            coalesce(s.name, a.service_slug) as service_name, split_part(c.full_name, ' ', 1) as customer_first,
            concat_ws(', ', p.address_line1, p.unit, p.city) as address, a.frequency, a.customer_notes,
            (select kind from customer_requests r where r.appointment_id = a.id and r.status = 'open' limit 1) as open_request,
-           coalesce(q.requires_review and q.status = 'draft', false) as requires_review
+           coalesce(q.requires_review and q.status = 'draft', false) as requires_review, a.deposit_status
       from appointments a
       join customers c on c.id = a.customer_id
       join properties p on p.id = a.property_id

@@ -70,6 +70,14 @@ export const settingsSchemas = {
     z.string(),
     z.object({ subject: z.string().min(1).max(200), body: z.string().min(1).max(5000) }),
   ),
+  /** Card payments through Stripe (Phase 4). Off until the Stripe keys are set and the owner turns it on. */
+  payments: z.object({
+    enabled: z.boolean(),
+    /** Taken when a customer without a saved card books online; credited to the bill. */
+    deposit_cents: z.number().int().min(0).max(100_000),
+    /** Share of the visit price charged for a late cancellation or lockout (under the notice window). */
+    late_fee_percent: z.number().int().min(0).max(100),
+  }),
   privacy: z.object({
     retention_years: z.number().int().min(1).max(20),
     contact_message_retention_days: z.number().int().min(30).max(3650),
@@ -143,7 +151,7 @@ export const DEFAULT_SETTINGS: Settings = {
     privacy_policy:
       "We collect only the information needed to quote, schedule, and perform your cleaning: your name, contact details, service address, home details, and any access instructions you choose to share. Access instructions are visible only to our team members assigned to your home. We never sell your information. Booking emails are sent through our email provider. You can ask us to update or delete your information at any time by contacting us.",
     terms_of_service:
-      "Estimates shown on this website are based on the details you provide and are not final until confirmed by Queen of Clean LV. A booking request is not a confirmed appointment until we confirm it in writing. Prices may change if the condition or scope of the work differs from the submitted details; we'll discuss any change before starting. Online payment is not collected through this website.",
+      "Estimates shown on this website are based on the details you provide and are not final until confirmed by Queen of Clean LV. A booking request is not a confirmed appointment until we confirm it in writing. Prices may change if the condition or scope of the work differs from the submitted details; we'll discuss any change before starting.",
     policies_reviewed: false,
   },
   recurring: {
@@ -213,6 +221,11 @@ export const DEFAULT_SETTINGS: Settings = {
       subject: "Customer {{kind}} request for {{reference}}",
       body: "{{customer_name}} asked to {{kind}} their {{service}} on {{date_time}}.\nMessage: {{message}}\n\nOpen in admin: {{admin_url}}",
     },
+  },
+  payments: {
+    enabled: false,
+    deposit_cents: 5000,
+    late_fee_percent: 50,
   },
   privacy: { retention_years: 7, contact_message_retention_days: 365 },
 };

@@ -18,7 +18,7 @@ export async function jobProfitRows(r: Range) {
            coalesce((select string_agg(cl.full_name, ', ' order by cl.full_name) from labor_records l join cleaners cl on cl.id = l.cleaner_id where l.appointment_id = a.id), '') as cleaners,
            j.revenue_cents, coalesce((select sum(pay_cents) from labor_records l where l.appointment_id = a.id),0)::int as labor_cents,
            j.supplies_cents, j.other_cost_cents as other_cents, coalesce(a.actual_minutes, a.estimated_minutes) as minutes,
-           coalesce((select sum(amount_cents) from payments p where p.appointment_id = a.id),0)::int as paid_cents, a.payment_status
+           coalesce((select sum(amount_cents - refunded_cents) from payments p where p.appointment_id = a.id),0)::int as paid_cents, a.payment_status
       from appointments a join job_records j on j.appointment_id = a.id join customers c on c.id = a.customer_id
       join properties p on p.id = a.property_id left join service_areas sa on sa.id = p.service_area_id left join services s on s.slug = a.service_slug
      where a.status = 'completed' and a.starts_at >= ${r.from} and a.starts_at < ${r.to}
@@ -115,7 +115,7 @@ export async function listExpenses(r: Range) {
 export async function outstandingJobs() {
   const rows = await db()<{ id: string; starts_at: Date; customer_id: string; customer: string; revenue_cents: number; paid_cents: number; payment_status: string }[]>`
     select a.id, a.starts_at, a.customer_id, c.full_name as customer, j.revenue_cents,
-           coalesce((select sum(amount_cents) from payments p where p.appointment_id = a.id),0)::int as paid_cents, a.payment_status
+           coalesce((select sum(amount_cents - refunded_cents) from payments p where p.appointment_id = a.id),0)::int as paid_cents, a.payment_status
       from appointments a join job_records j on j.appointment_id = a.id join customers c on c.id = a.customer_id
      where a.status = 'completed' and a.payment_status in ('unpaid','partial') order by a.starts_at desc limit 100`;
   return Array.from(rows).map((x) => ({ ...x }));

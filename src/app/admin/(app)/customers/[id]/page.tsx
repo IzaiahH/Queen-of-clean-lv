@@ -12,6 +12,8 @@ import { requirePage } from "@/lib/auth/session";
 import { formatCents } from "@/lib/money";
 import { staffFormOptions } from "@/lib/server/admin-queries";
 import { getCustomerProfile } from "@/lib/server/customers";
+import { customerCard } from "@/lib/server/payments";
+import { CustomerCard } from "@/components/admin/CustomerCard";
 import { getSettings } from "@/lib/server/settings";
 import { frequencyLabel } from "@/lib/scheduling/recurrence";
 import { formatDate, formatDateTime } from "@/lib/time";
@@ -27,6 +29,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const [p, opts, settings] = await Promise.all([getCustomerProfile(id), staffFormOptions(), getSettings()]);
   if (!p) notFound();
   if (p.c.merged_into_id) redirect(`/admin/customers/${p.c.merged_into_id}`);
+  const card = can(user.role, "finance.view") ? await customerCard(p.c.id) : null;
   const tz = settings.booking.timezone;
   const money = can(user.role, "finance.view");
   const canEdit = can(user.role, "customers.edit");
@@ -195,9 +198,10 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
               <div className="flex items-center justify-between gap-2"><h2 className="text-2xl font-semibold">Payments</h2>
                 {can(user.role, "finance.edit") && <RecordPaymentButton customerId={p.c.id} appointments={p.appointments.filter((a) => a.status === "completed").slice(0, 30).map((a) => ({ id: a.id, label: `${formatDate(a.starts_at, tz)} · ${formatCents(a.revenue_cents ?? a.agreed_price_cents)}` }))} />}
               </div>
+              {card && <CustomerCard customerId={p.c.id} card={card} canEdit={can(user.role, "finance.edit")} hasEmail={Boolean(p.c.email)} />}
               {p.payments.length === 0 ? <p className="mt-2 text-sm text-muted">No payments recorded. Payment tracking is optional.</p> : (
                 <ul className="mt-3 divide-y divide-line text-sm">{p.payments.map((x) => (
-                  <li key={x.id} className="flex items-center justify-between gap-2 py-2"><span><span className="font-semibold">{formatCents(x.amount_cents)}</span> · {x.method}<span className="block text-xs text-muted">{formatDate(x.received_at, tz)}{x.notes ? ` · ${x.notes}` : ""}</span></span>{can(user.role, "finance.edit") && <DeletePaymentButton id={x.id} />}</li>
+                  <li key={x.id} className="flex items-center justify-between gap-2 py-2"><span><span className="font-semibold">{formatCents(x.amount_cents)}</span> · {x.kind === "deposit" ? "deposit · " : x.kind === "cancellation_fee" ? "late/lockout fee · " : ""}{x.online ? "card (online)" : x.method}<span className="block text-xs text-muted">{formatDate(x.received_at, tz)}{x.refunded_cents > 0 ? ` · ${formatCents(x.refunded_cents)} refunded` : ""}{x.notes ? ` · ${x.notes}` : ""}</span></span>{can(user.role, "finance.edit") && (x.online ? (x.appointment_id ? <Link href={`/admin/appointments/${x.appointment_id}`} className="btn btn-ghost btn-sm">Refund</Link> : null) : <DeletePaymentButton id={x.id} />)}</li>
                 ))}</ul>
               )}
             </section>

@@ -1,3 +1,4 @@
+import { requestDepositIfNeeded } from "./payments";
 import "server-only";
 import { DateTime } from "luxon";
 import { db } from "@/lib/db";
@@ -64,7 +65,8 @@ export async function bookFromQuoteToken(token: string, slotStart: string) {
     for (const to of settings.notifications.admin_new_request_enabled ? settings.notifications.admin_emails : []) {
       await sendTemplatedEmail("admin_new_request", to, { reference: out.reference, service: q.service_name, date_time: formatDateTime(start.toJSDate(), settings.booking.timezone), customer_name: c?.full_name ?? "", estimate: formatCents(quoteAmount(q)), review_reasons: "From accepted quote", admin_url: appUrl(`/admin/appointments/${out.id}`) }, { appointment_id: out.id }, { audience: "admin" });
     }
-    return { ok: true as const, manage_url: `/manage/${manageToken}`, reference: out.reference };
+    const deposit = await requestDepositIfNeeded(out.id, manageToken);
+    return { ok: true as const, manage_url: `/manage/${manageToken}`, reference: out.reference, deposit_url: deposit?.url ?? null, deposit_cents: deposit?.amount_cents ?? null };
   } catch (e) {
     if (isExclusionViolation(e)) return { ok: false as const, error: "That time was just taken. Please pick another." };
     throw e;

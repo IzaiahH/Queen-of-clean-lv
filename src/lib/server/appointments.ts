@@ -1,3 +1,4 @@
+import { chargeAfterVisit, isLateCancellation, settleDepositOnCancel } from "./payments";
 import "server-only";
 import { DateTime } from "luxon";
 import { db, type Tx } from "@/lib/db";
@@ -124,7 +125,7 @@ export async function declineAppointment(id: string, actor: Actor, message: stri
   return { ok: true, message: "Request declined. The time is free again.", email };
 }
 
-export async function cancelAppointment(id: string, actor: Actor, reason: string, notify = true, skip = false): Promise<ActionResult> {
+export async function cancelAppointment(id: string, actor: Actor, reason: string, notify = true, skip = false, deposit: "auto" | "refund" | "keep" = "auto"): Promise<ActionResult> {
   const sql = db();
   const res = await sql.begin(async (tx) => {
     const a = await loadCore(tx, id);
@@ -138,8 +139,12 @@ export async function cancelAppointment(id: string, actor: Actor, reason: string
     return { ok: true as const, a };
   });
   if (!res.ok) return res;
+  const settings = await loadSettings();
+  const late = deposit === "keep" || (deposit === "auto" && isLateCancellation(res.a.starts_at, settings.policies.cancellation_notice_hours));
+  const depositNote = await settleDepositOnCancel(id, actor, late).catch((e) => `Deposit not settled: ${(e as Error).message}`);
   const email = notify ? await emailCustomer("booking_cancelled", res.a, { message: reason }) : null;
-  return { ok: true, message: skip ? "Visit skipped. The rest of the series is unchanged." : "Appointment cancelled. The time is free again.", email };
+  const base = skip ? "Visit skipped. The rest of the series is unchanged." : "Appointment cancelled. The time is free again.";
+  return { ok: true, message: depositNote ? `${base} ${depositNote}` : base, email };
 }
 
 export async function setStatusSimple(id: string, actor: Actor, to: "no_show" | "pending"): Promise<ActionResult> {
@@ -306,7 +311,9 @@ export async function completeAppointment(id: string, actor: Actor, input: Compl
   let email: SendResult | null = null;
   const settings = await loadSettings();
   if (!res.wasCompleted && settings.notifications.followup_enabled) email = await emailCustomer("followup", res.a);
-  return { ok: true, message: res.wasCompleted ? "Job record updated." : "Job marked complete and revenue recorded.", email };
+  const pay = res.wasCompleted ? null : await chargeAfterVisit(id, actor).catch((e) => ({ message: `Card not charged: ${(e as Error).message}` }));
+  const base = res.wasCompleted ? "Job record updated." : "Job marked complete and revenue recorded.";
+  return { ok: true, message: pay ? `${base} ${pay.message}` : base, email };
 }
 
 export async function updateAppointmentFields(
@@ -457,6 +464,7 @@ export async function customerRequest(
     }, { customer_id: a.customer_id, appointment_id: a.id }, { audience: "admin" });
   }
   if (res.cancelled) {
+    await settleDepositOnCancel(a.id, { id: null, label: `Customer (${a.customer_name})` }, false).catch(() => null);
     const email = await sendTemplatedEmail("booking_cancelled", a.customer_email, {
       first_name: a.customer_name.split(/\s+/)[0], reference: a.reference, service: a.service_name, date_time: formatDateTime(a.starts_at, tz),
       message: "You cancelled this appointment online.",

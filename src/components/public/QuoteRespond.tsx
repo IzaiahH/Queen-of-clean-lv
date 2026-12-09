@@ -16,7 +16,7 @@ export function QuoteRespond({ token, status, hasAppointment, verified: initiall
   const [days, setDays] = useState<Day[] | null>(null);
   const [day, setDay] = useState("");
   const [slot, setSlot] = useState<string | null>(null);
-  const [done, setDone] = useState<{ manage_url: string; reference: string } | null>(null);
+  const [done, setDone] = useState<{ manage_url: string; reference: string; deposit_url?: string | null; deposit_cents?: number | null } | null>(null);
 
   const call = async (payload: object) => {
     const res = await fetch(`/api/public-quote/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
@@ -62,7 +62,15 @@ export function QuoteRespond({ token, status, hasAppointment, verified: initiall
       <div className="card mt-6 p-6" role="status">
         <p className="text-xl font-semibold">Request received — reference {done.reference}</p>
         <p className="mt-1 text-sm text-muted">Your appointment is pending review. We&apos;ll confirm by email.</p>
-        <Link href={done.manage_url} className="btn btn-dark mt-4">View my appointment</Link>
+        {done.deposit_url && done.deposit_cents ? (
+          <p className="mt-3 text-sm">
+            Please pay a ${(done.deposit_cents / 100).toFixed(0)} deposit to hold your time. It counts toward your bill and is refunded if you cancel with enough notice.
+          </p>
+        ) : null}
+        <div className="mt-4 flex flex-wrap gap-3">
+          {done.deposit_url && done.deposit_cents ? <a href={done.deposit_url} className="btn btn-dark">Pay ${(done.deposit_cents / 100).toFixed(0)} deposit</a> : null}
+          <Link href={done.manage_url} className={done.deposit_url ? "btn btn-outline" : "btn btn-dark"}>View my appointment</Link>
+        </div>
       </div>
     );
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { refreshPaymentStatus } from "@/lib/server/payments";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/server/audit";
@@ -93,13 +94,7 @@ export async function recordPaymentAction(input: { customer_id: string; appointm
     const [row] = await db()<{ id: string }[]>`
       insert into payments (customer_id, appointment_id, amount_cents, method, received_at, notes, recorded_by)
       values (${d.customer_id}, ${d.appointment_id}, ${d.amount_cents}, ${d.method}, ${`${d.received_on}T12:00:00Z`}, ${d.notes}, ${user.id}) returning id`;
-    if (d.appointment_id) {
-      await db()`
-        update appointments a set payment_status = case
-            when (select coalesce(sum(amount_cents),0) from payments p where p.appointment_id = a.id) >= coalesce((select revenue_cents from job_records j where j.appointment_id = a.id), a.agreed_price_cents) then 'paid'
-            else 'partial' end
-         where a.id = ${d.appointment_id}`;
-    }
+    if (d.appointment_id) await refreshPaymentStatus(db(), d.appointment_id);
     await audit(actor, "payment.record", "payment", row.id, { amount_cents: d.amount_cents, method: d.method });
     return { ok: true, message: "Payment recorded." };
   });
@@ -107,9 +102,10 @@ export async function recordPaymentAction(input: { customer_id: string; appointm
 
 export async function deletePaymentAction(id: string) {
   return guard("finance.edit", async (_u, actor) => {
+    const [online] = await db()`select 1 from payments where id = ${uuid.parse(id)} and stripe_payment_intent_id is not null`;
+    if (online) return { ok: false, error: "Card payments made through the website can't be deleted. Refund them instead." };
     const [p] = await db()<{ appointment_id: string | null; amount_cents: number }[]>`delete from payments where id = ${uuid.parse(id)} returning appointment_id, amount_cents`;
-    if (p?.appointment_id)
-      await db()`update appointments set payment_status = case when exists (select 1 from payments where appointment_id = ${p.appointment_id}) then 'partial' else 'unpaid' end where id = ${p.appointment_id}`;
+    if (p?.appointment_id) await refreshPaymentStatus(db(), p.appointment_id);
     await audit(actor, "payment.delete", "payment", id, { amount_cents: p?.amount_cents });
     return { ok: true, message: "Payment removed." };
   });

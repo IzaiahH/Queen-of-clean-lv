@@ -7,6 +7,8 @@ import { requirePage } from "@/lib/auth/session";
 import { getAppointmentDetail, staffFormOptions } from "@/lib/server/admin-queries";
 import { getSettings } from "@/lib/server/settings";
 import { PropertyPhotos } from "@/components/admin/PropertyPhotos";
+import { AppointmentPayments } from "@/components/admin/AppointmentPayments";
+import { appointmentPayments } from "@/lib/server/payments";
 import { db } from "@/lib/db";
 import { photosFor } from "@/lib/server/images";
 import { FLOORING_LABELS, type FLOORING } from "@/lib/validation/booking";
@@ -20,6 +22,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
   const [detail, opts, settings] = await Promise.all([getAppointmentDetail(id), staffFormOptions(), getSettings()]);
   if (!detail) notFound();
   const showIntake = can(user.role, "quotes.view");
+  const money = can(user.role, "finance.view") ? await appointmentPayments(id) : null;
   const [photos, [prop]] = showIntake
     ? await Promise.all([
         photosFor({ appointmentId: id }),
@@ -41,6 +44,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
       <div className="card p-5">
         <AppointmentPanel detail={detail} cleaners={opts.cleaners} tz={settings.booking.timezone} canMoney={can(user.role, "finance.view")} defaultChecklist={settings.recurring.default_checklist} />
       </div>
+      {money && <AppointmentPayments appointmentId={id} data={money} canEdit={can(user.role, "finance.edit")} tz={settings.booking.timezone} />}
       {showIntake && (
         <section className="card p-5">
           <h2 className="text-2xl font-semibold">Home details & photos</h2>

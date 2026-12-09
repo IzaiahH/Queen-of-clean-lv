@@ -2,6 +2,8 @@ import { getPublicSettings, getPublicServices, getPublicAddons, getPublicPricing
 import { QuoteWizard, type WizardCatalog } from "@/components/public/QuoteWizard";
 
 export const dynamic = "force-dynamic";
+
+const stripeReady = () => Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET);
 export const metadata = { title: "Get your quote", description: "Get an instant cleaning estimate and request an appointment online." };
 
 export default async function QuotePage({ searchParams }: { searchParams: Promise<{ service?: string; intent?: string; frequency?: string }> }) {
@@ -21,6 +23,9 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
     policies: { cancellation: settings.policies.cancellation_policy, reschedule: settings.policies.reschedule_policy },
     responseTime: settings.business.response_time_text,
     businessName: settings.business.name,
+    payments: settings.payments?.enabled && stripeReady()
+      ? { deposit_cents: settings.payments.deposit_cents, late_fee_percent: settings.payments.late_fee_percent, notice_hours: settings.policies.cancellation_notice_hours }
+      : null,
   };
   return (
     <div className="bg-ivory">
