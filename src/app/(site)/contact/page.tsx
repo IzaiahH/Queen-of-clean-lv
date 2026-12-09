@@ -1,11 +1,11 @@
+import { getPublicSettings } from "@/lib/server/public-cache";
 import { ContactForm } from "@/components/public/ContactForm";
-import { getSettings } from "@/lib/server/settings";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Contact" };
 
 export default async function ContactPage() {
-  const { business } = await getSettings();
+  const { business } = await getPublicSettings();
   return (
     <div className="mx-auto grid max-w-5xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1fr_1.4fr]">
       <div>

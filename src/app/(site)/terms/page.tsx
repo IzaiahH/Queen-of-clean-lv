@@ -1,11 +1,11 @@
+import { getPublicSettings } from "@/lib/server/public-cache";
 import { LegalPage } from "@/components/public/LegalPage";
-import { getSettings } from "@/lib/server/settings";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Terms of service" };
 
 export default async function Page() {
-  const s = await getSettings();
+  const s = await getPublicSettings();
   return (
     <LegalPage
       title="Terms of service"

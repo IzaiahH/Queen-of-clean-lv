@@ -1,13 +1,12 @@
+import { getPublicSettings, getPublicServices, getPublicAddons, getPublicPricing } from "@/lib/server/public-cache";
 import { QuoteWizard, type WizardCatalog } from "@/components/public/QuoteWizard";
-import { getPublishedPricing, listAddons, listServices } from "@/lib/server/catalog";
-import { getSettings } from "@/lib/server/settings";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Get your quote", description: "Get an instant cleaning estimate and request an appointment online." };
 
 export default async function QuotePage({ searchParams }: { searchParams: Promise<{ service?: string; intent?: string; frequency?: string }> }) {
   const sp = await searchParams;
-  const [services, addons, pricing, settings] = await Promise.all([listServices(undefined, true), listAddons(undefined, true), getPublishedPricing(), getSettings()]);
+  const [services, addons, pricing, settings] = await Promise.all([getPublicServices(), getPublicAddons(), getPublicPricing(), getPublicSettings()]);
   const catalog: WizardCatalog = {
     services: services
       .filter((s) => pricing.rules.services[s.slug])

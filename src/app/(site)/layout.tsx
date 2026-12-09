@@ -1,12 +1,11 @@
+import { getPublicSettings, getPublicServices } from "@/lib/server/public-cache";
 import { SiteFooter } from "@/components/public/SiteFooter";
 import { SiteHeader } from "@/components/public/SiteHeader";
-import { listServices } from "@/lib/server/catalog";
-import { getSettings } from "@/lib/server/settings";
 
 export const dynamic = "force-dynamic";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [{ business }, services] = await Promise.all([getSettings(), listServices(undefined, true)]);
+  const [{ business }, services] = await Promise.all([getPublicSettings(), getPublicServices()]);
   const logo = business.logo_data_url ? `/brand/logo?v=${business.logo_data_url.length}` : null;
   return (
     <>

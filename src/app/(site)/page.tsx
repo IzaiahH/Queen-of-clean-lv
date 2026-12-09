@@ -1,3 +1,4 @@
+import { getPublicSettings, getPublicServices, getPublicPricing } from "@/lib/server/public-cache";
 import Link from "next/link";
 import { ArrowRight, Check, MapPin } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
@@ -7,8 +8,6 @@ import { db } from "@/lib/db";
 import { formatCents } from "@/lib/money";
 import { lowestStartingPrice, startingPrices } from "@/lib/pricing/display";
 import { FREQUENCY_LABELS } from "@/lib/pricing/rules";
-import { getPublishedPricing, listServices } from "@/lib/server/catalog";
-import { getSettings } from "@/lib/server/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -31,9 +30,9 @@ const RECURRING_BENEFITS = [
 
 export default async function HomePage() {
   const [settings, services, pricing, testimonials] = await Promise.all([
-    getSettings(),
-    listServices(undefined, true),
-    getPublishedPricing(),
+    getPublicSettings(),
+    getPublicServices(),
+    getPublicPricing(),
     db()<{ id: string; author_name: string; body: string; context: string }[]>`
       select id, author_name, body, context from testimonials where published and permission_confirmed order by sort, created_at limit 6`,
   ]);

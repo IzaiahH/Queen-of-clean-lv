@@ -1,10 +1,10 @@
+import { getPublicSettings } from "@/lib/server/public-cache";
 import { notFound } from "next/navigation";
 import { ManageActions } from "@/components/public/ManageActions";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatCents } from "@/lib/money";
 import { FREQUENCY_LABELS, type Frequency } from "@/lib/pricing/rules";
 import { appointmentByToken } from "@/lib/server/public-lookup";
-import { getSettings } from "@/lib/server/settings";
 import { formatDateTime, minutesLabel } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export const metadata = { title: "Your appointment", robots: { index: false } };
 
 export default async function ManagePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const [a, settings] = await Promise.all([appointmentByToken(token), getSettings()]);
+  const [a, settings] = await Promise.all([appointmentByToken(token), getPublicSettings()]);
   if (!a) notFound();
   const tz = settings.booking.timezone;
   const changeable = ["pending", "confirmed"].includes(a.status) && a.starts_at > new Date();

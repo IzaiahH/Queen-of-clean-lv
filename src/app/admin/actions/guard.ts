@@ -1,5 +1,7 @@
 import "server-only";
 import { ZodError } from "zod";
+import { updateTag } from "next/cache";
+import { PUBLIC_DATA_TAG } from "@/lib/server/public-cache";
 import { AuthError, actorOf, requireCap, type StaffUser } from "@/lib/auth/session";
 import type { Capability } from "@/lib/auth/permissions";
 import type { Actor } from "@/lib/server/audit";
@@ -26,7 +28,13 @@ export function zodToRes(e: ZodError): Res {
 export async function guard(cap: Capability, fn: (user: StaffUser, actor: Actor) => Promise<Res>): Promise<Res> {
   try {
     const user = await requireCap(cap);
-    return await fn(user, actorOf(user));
+    const res = await fn(user, actorOf(user));
+    // Any successful staff change may affect what the public site shows (prices, services,
+    // business details), so drop the public pages' shared copy of that data right away.
+    if (res.ok) {
+      try { updateTag(PUBLIC_DATA_TAG); } catch { /* outside a request (scripts, tests): nothing cached */ }
+    }
+    return res;
   } catch (e) {
     if (e instanceof AuthError) return { ok: false, error: e.message };
     if (e instanceof ZodError) return zodToRes(e);

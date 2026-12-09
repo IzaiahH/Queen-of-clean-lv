@@ -1,3 +1,4 @@
+import { getPublicSettings } from "@/lib/server/public-cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { QuoteRespond } from "@/components/public/QuoteRespond";
@@ -6,7 +7,6 @@ import { formatCents } from "@/lib/money";
 import { FREQUENCY_LABELS, type Frequency } from "@/lib/pricing/rules";
 import { quoteByToken } from "@/lib/server/public-lookup";
 import { quoteAmount } from "@/lib/server/quotes";
-import { getSettings } from "@/lib/server/settings";
 import { formatDate, minutesLabel } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export const metadata = { title: "Your quote", robots: { index: false } };
 
 export default async function PublicQuotePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const [q, settings] = await Promise.all([quoteByToken(token), getSettings()]);
+  const [q, settings] = await Promise.all([quoteByToken(token), getPublicSettings()]);
   if (!q) notFound();
   const tz = settings.booking.timezone;
   const expired = q.status === "expired" || (q.expires_at && q.expires_at < new Date() && q.status !== "accepted");

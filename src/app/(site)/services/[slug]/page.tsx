@@ -1,14 +1,13 @@
+import { getPublicAddons, getPublicPricing, getPublicServices } from "@/lib/server/public-cache";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, X } from "lucide-react";
 import { cache } from "react";
 import { SectionHeading } from "@/components/public/SectionHeading";
-import { db } from "@/lib/db";
 import { formatCents } from "@/lib/money";
 import { startingPrices } from "@/lib/pricing/display";
 import { FREQUENCY_LABELS } from "@/lib/pricing/rules";
-import { getPublishedPricing, listAddons, type ServiceRow } from "@/lib/server/catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +16,7 @@ type Props = { params: Promise<{ slug: string }> };
 /** Only active services have public pages; future services (Airbnb, commercial) stay hidden until enabled in Admin. */
 const activeService = cache(async (slug: string) => {
   if (!/^[a-z0-9-]{1,60}$/.test(slug)) return null;
-  const [row] = await db()<ServiceRow[]>`select * from services where slug = ${slug} and active`;
-  return row ?? null;
+  return (await getPublicServices()).find((x) => x.slug === slug) ?? null;
 });
 
 const SEO_TITLES: Record<string, string> = {
@@ -43,7 +41,7 @@ export default async function ServicePage({ params }: Props) {
   const { slug } = await params;
   const service = await activeService(slug);
   if (!service) notFound();
-  const [pricing, addons] = await Promise.all([getPublishedPricing(), listAddons(undefined, true)]);
+  const [pricing, addons] = await Promise.all([getPublicPricing(), getPublicAddons()]);
   const prices = (startingPrices(pricing.rules, service.slug) ?? []).filter((p) => service.allowed_frequencies.includes(p.frequency));
   const isRecurring = service.kind === "recurring";
   const extras = addons.filter((a) => {

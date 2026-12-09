@@ -1,10 +1,10 @@
+import { getPublicServices, getPublicAddons, getPublicPricing } from "@/lib/server/public-cache";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { SectionHeading } from "@/components/public/SectionHeading";
 import { formatCents } from "@/lib/money";
 import { lowestStartingPrice } from "@/lib/pricing/display";
-import { getPublishedPricing, listAddons, listServices } from "@/lib/server/catalog";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ServicesPage() {
-  const [services, addons, pricing] = await Promise.all([listServices(undefined, true), listAddons(undefined, true), getPublishedPricing()]);
+  const [services, addons, pricing] = await Promise.all([getPublicServices(), getPublicAddons(), getPublicPricing()]);
   const pricedAddons = addons.filter((a) => pricing.rules.addons[a.slug]);
   return (
     <div className="bg-ivory">
