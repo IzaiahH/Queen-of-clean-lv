@@ -101,11 +101,11 @@ async function ensureStripeCustomer(customerId: string): Promise<string> {
 async function saveCard(customerId: string, stripeCustomerId: string, pm: Stripe.PaymentMethod | string | null) {
   if (!pm) return;
   const method = typeof pm === "string" ? await stripe().paymentMethods.retrieve(pm) : pm;
-  if (!method.card) return;
-  const card: CardOnFile = {
-    payment_method: method.id, brand: method.card.brand, last4: method.card.last4,
-    exp_month: method.card.exp_month, exp_year: method.card.exp_year, saved_at: new Date().toISOString(),
-  };
+  // Cards and Stripe Link can both be charged after a visit. Link has no card number to show.
+  if (!method.card && method.type !== "link") return;
+  const card: CardOnFile = method.card
+    ? { payment_method: method.id, brand: method.card.brand, last4: method.card.last4, exp_month: method.card.exp_month, exp_year: method.card.exp_year, saved_at: new Date().toISOString() }
+    : { payment_method: method.id, brand: "link", last4: "", exp_month: 0, exp_year: 0, saved_at: new Date().toISOString() };
   await stripe().customers.update(stripeCustomerId, { invoice_settings: { default_payment_method: method.id } });
   // Saving a card at checkout comes with the customer's agreement to be charged after visits.
   await db()`update customers set card_on_file = ${db().json(card)}, autopay = true, payment_terms_accepted_at = now() where id = ${customerId}`;
@@ -132,13 +132,13 @@ async function createCheckout(kind: CheckoutKind, opts: {
   const session =
     kind === "card_setup"
       ? await stripe().checkout.sessions.create({
-          mode: "setup", customer, currency: "usd", metadata,
+          mode: "setup", customer, currency: "usd", metadata, allowed_payment_method_types: ["card", "link"],
           setup_intent_data: { metadata },
           custom_text: { submit: { message: terms } },
           success_url: back("card=saved"), cancel_url: back("card=cancelled"),
         })
       : await stripe().checkout.sessions.create({
-          mode: "payment", customer, metadata,
+          mode: "payment", customer, metadata, allowed_payment_method_types: ["card", "link"],
           line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: opts.amountCents, product_data: { name: opts.description } } }],
           payment_intent_data: { setup_future_usage: "off_session", metadata, receipt_email: email ?? undefined, description: opts.description },
           custom_text: { submit: { message: terms } },
@@ -310,8 +310,13 @@ async function chargeSavedCard(opts: {
   }
 }
 
+function cardExp(card: CardOnFile) {
+  return card.exp_month ? `${card.exp_month}/${String(card.exp_year).slice(-2)}` : null;
+}
+
 export function cardLabel(card: CardOnFile | null) {
   if (!card) return "no card";
+  if (card.brand === "link") return "Stripe Link";
   return `${card.brand.charAt(0).toUpperCase()}${card.brand.slice(1)} •••• ${card.last4}`;
 }
 
@@ -542,7 +547,7 @@ export async function appointmentPayments(appointmentId: string) {
   return {
     enabled: ps.enabled, late_fee_percent: ps.late_fee_percent, deposit_cents: ps.deposit_cents,
     status: a.status, deposit_status: a.deposit_status, payment_status: a.payment_status, customer_id: a.customer_id,
-    card: a.card_on_file ? { label: cardLabel(a.card_on_file), exp: `${a.card_on_file.exp_month}/${String(a.card_on_file.exp_year).slice(-2)}` } : null,
+    card: a.card_on_file ? { label: cardLabel(a.card_on_file), exp: cardExp(a.card_on_file) } : null,
     autopay: a.autopay, has_email: Boolean(a.email),
     due_cents: due, paid_cents: paid, owed_cents: Math.max(0, due - paid),
     late_fee: hasFee ? null : lateFeeBreakdown(a.agreed_price_cents, ps.late_fee_percent, depositNet),
@@ -559,7 +564,7 @@ export async function customerCard(customerId: string) {
   return {
     enabled: ps.enabled,
     label: c.card_on_file ? cardLabel(c.card_on_file) : null,
-    exp: c.card_on_file ? `${c.card_on_file.exp_month}/${String(c.card_on_file.exp_year).slice(-2)}` : null,
+    exp: c.card_on_file ? cardExp(c.card_on_file) : null,
     autopay: c.autopay,
     terms_accepted_at: c.payment_terms_accepted_at?.toISOString() ?? null,
   };

@@ -25,7 +25,7 @@ export function AppointmentPayments({ appointmentId, data, canEdit, tz }: { appo
     <section className="card p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-2xl font-semibold">Payments</h2>
-        <p className="text-sm text-muted">{data.card ? `${data.card.label} (exp ${data.card.exp})${data.autopay ? ", charged automatically" : ", not charged automatically"}` : "No saved card"}</p>
+        <p className="text-sm text-muted">{data.card ? `${data.card.label}${data.card.exp ? ` (exp ${data.card.exp})` : ""}${data.autopay ? ", charged automatically" : ", not charged automatically"}` : "No saved card"}</p>
       </div>
       <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted">{data.status === "completed" ? "Job total" : "Agreed price"}</dt><dd className="text-right">{formatCents(data.due_cents)}</dd>

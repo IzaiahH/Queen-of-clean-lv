@@ -150,8 +150,10 @@ describe("card payments (Stripe)", () => {
     const [s] = await db()<{ deposit_status: string; payment_status: string }[]>`select deposit_status, payment_status from appointments where id = ${a.id}`;
     expect(s).toEqual({ deposit_status: "paid", payment_status: "partial" });
     // Checkout saved the card for later, off-session charges.
-    const session = [...stripe.state.sessions.values()].at(-1) as { payment_intent_data: { setup_future_usage: string } };
+    const session = [...stripe.state.sessions.values()].at(-1) as { payment_intent_data: { setup_future_usage: string }; allowed_payment_method_types: string[] };
     expect(session.payment_intent_data.setup_future_usage).toBe("off_session");
+    // Only methods that can be charged again later are offered.
+    expect(session.allowed_payment_method_types).toEqual(["card", "link"]);
   });
 
   it("charges the saved card for the rest after the visit, once", async () => {
@@ -214,6 +216,20 @@ describe("card payments (Stripe)", () => {
     if (expected > 0) expect(stripe.state.intents.at(-1)).toMatchObject({ amount: expected });
     const again = await chargeLateFee(a.id, OWNER);
     if (expected > 0) expect(again.ok).toBe(false);
+  });
+
+  it("saves a Stripe Link payment method too", async () => {
+    await enablePayments();
+    const { a } = await book();
+    const real = stripe.client.checkout.sessions.retrieve;
+    (stripe.client.checkout.sessions as unknown as { retrieve: unknown }).retrieve = async (sid: string) => {
+      const s = (await (real as (id: string) => Promise<Record<string, unknown>>)(sid));
+      return { ...s, payment_intent: { ...(s.payment_intent as object), payment_method: { id: "pm_link", type: "link" } } };
+    };
+    await payDeposit(a.id);
+    const [c] = await db()<{ card_on_file: { brand: string; payment_method: string }; autopay: boolean }[]>`select card_on_file, autopay from customers where id = ${a.customer_id}`;
+    expect(c.card_on_file).toMatchObject({ brand: "link", payment_method: "pm_link" });
+    expect(c.autopay).toBe(true);
   });
 
   it("tracks refunds, including ones made in the Stripe dashboard", async () => {

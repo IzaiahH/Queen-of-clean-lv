@@ -15,7 +15,7 @@ export function CustomerCard({ customerId, card, canEdit, hasEmail }: { customer
     <div className="mt-3 rounded-[var(--radius-control)] border border-line p-3 text-sm">
       {card.label ? (
         <>
-          <p><span className="font-semibold">{card.label}</span> <span className="text-muted">exp {card.exp}</span></p>
+          <p><span className="font-semibold">{card.label}</span> {card.exp && <span className="text-muted">exp {card.exp}</span>}</p>
           <p className="text-xs text-muted">
             {card.autopay ? "Charged automatically after each completed visit." : "Saved, but not charged automatically."}
             {card.terms_accepted_at ? ` Agreed to the card terms on ${new Date(card.terms_accepted_at).toLocaleDateString("en-US")}.` : ""}
