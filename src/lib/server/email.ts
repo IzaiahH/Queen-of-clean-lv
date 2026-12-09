@@ -112,6 +112,7 @@ export async function retryCommunication(id: string): Promise<SendResult> {
   if (!c) throw new Error("Message not found");
   if (c.channel !== "email" || !["failed", "skipped"].includes(c.status)) throw new Error("Only failed or skipped emails can be retried");
   if (c.attempts >= 5) throw new Error("This email has already been retried 5 times");
+  if (c.body_text.startsWith("(not stored")) throw new Error("One-time codes can't be resent. The customer can request a new code.");
   if (!emailConfigured()) return { status: "skipped", id, error: "Email provider not configured" };
   if (!c.recipient.includes("@")) return { status: "skipped", id, error: "No valid recipient" };
   const settings = await loadSettings(sql);
@@ -123,4 +124,27 @@ export function describeSend(r: SendResult, who = "customer"): string {
   if (r.status === "sent") return `Email sent to the ${who}.`;
   if (r.status === "skipped") return `No email was sent to the ${who}: ${r.error}.`;
   return `Email to the ${who} failed: ${r.error}. You can retry it from the communication log.`;
+}
+
+/**
+ * Sends a one-off email that is not stored with its body (used for sign-in style codes, which must
+ * not sit in the staff-visible message log). A log row is still written, with the body redacted.
+ */
+export async function sendPrivateEmail(to: string, subject: string, text: string, links: Links, logLabel: string): Promise<SendResult> {
+  const settings = await loadSettings();
+  const sql = db();
+  const skip = !emailConfigured() ? "Email provider not configured (RESEND_API_KEY / EMAIL_FROM)" : null;
+  const [row] = await sql<{ id: string }[]>`
+    insert into communications (customer_id, appointment_id, quote_id, channel, template, recipient, subject, body_text, status, provider, error)
+    values (${links.customer_id ?? null}, ${links.appointment_id ?? null}, ${links.quote_id ?? null}, 'email', ${logLabel},
+            ${to}, ${subject.replace(/\d{6}/g, "••••••")}, ${"(not stored: contains a one-time code)"}, ${skip ? "skipped" : "queued"}, ${skip ? null : "resend"}, ${skip})
+    returning id`;
+  if (skip) return { status: "skipped", id: row.id, error: skip };
+  const result = await deliver(to, subject, text, settings.business.name);
+  if (result.ok) {
+    await sql`update communications set status = 'sent', provider_message_id = ${result.providerId ?? null}, attempts = 1, sent_at = now() where id = ${row.id}`;
+    return { status: "sent", id: row.id };
+  }
+  await sql`update communications set status = 'failed', attempts = 1, error = ${result.error ?? "Unknown error"} where id = ${row.id}`;
+  return { status: "failed", id: row.id, error: result.error };
 }

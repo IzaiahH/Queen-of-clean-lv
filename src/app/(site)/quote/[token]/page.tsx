@@ -1,3 +1,4 @@
+import { linkAccessState } from "@/lib/server/link-verify";
 import { getPublicSettings } from "@/lib/server/public-cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,7 +15,7 @@ export const metadata = { title: "Your quote", robots: { index: false } };
 
 export default async function PublicQuotePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const [q, settings] = await Promise.all([quoteByToken(token), getPublicSettings()]);
+  const [q, settings, access] = await Promise.all([quoteByToken(token), getPublicSettings(), linkAccessState("quote", token)]);
   if (!q) notFound();
   const tz = settings.booking.timezone;
   const expired = q.status === "expired" || (q.expires_at && q.expires_at < new Date() && q.status !== "accepted");
@@ -50,7 +51,7 @@ export default async function PublicQuotePage({ params }: { params: Promise<{ to
           </div>
         </div>
       )}
-      {!expired && q.status !== "draft" && <QuoteRespond token={token} status={q.status} hasAppointment={q.has_appointment} />}
+      {!expired && q.status !== "draft" && <QuoteRespond token={token} status={q.status} hasAppointment={q.has_appointment} verified={access.verified} maskedEmail={access.maskedEmail} />}
       {expired && <p className="mt-6 text-sm">This quote has expired. <Link className="underline" href="/quote">Request a new quote</Link>.</p>}
     </div>
   );

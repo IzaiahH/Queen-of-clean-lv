@@ -2,10 +2,14 @@ import { customerRequest } from "@/lib/server/appointments";
 import { errorResponse, json, readJson } from "@/lib/server/http";
 import { clientIpHash, rateLimit, sha256 } from "@/lib/server/security";
 import { customerRequestSchema } from "@/lib/validation/booking";
+import { hasLinkAccess, linkTokenHash } from "@/lib/server/link-verify";
 
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
   try {
     const { token } = await params;
+    const h = linkTokenHash(token);
+    if (!h || !(await hasLinkAccess("appointment", h)))
+      return json({ error: "Please confirm it's you with the code we email you.", needs_verification: true }, 403);
     if (!(await rateLimit(`manage:${await clientIpHash()}`, 10, 3600))) return json({ error: "Too many requests. Please contact us directly." }, 429);
     const parsed = customerRequestSchema.safeParse(await readJson(req).catch(() => null));
     if (!parsed.success) return json({ error: "Invalid request" }, 422);

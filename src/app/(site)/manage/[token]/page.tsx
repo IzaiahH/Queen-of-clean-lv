@@ -1,3 +1,4 @@
+import { linkAccessState } from "@/lib/server/link-verify";
 import { getPublicSettings } from "@/lib/server/public-cache";
 import { notFound } from "next/navigation";
 import { ManageActions } from "@/components/public/ManageActions";
@@ -12,7 +13,7 @@ export const metadata = { title: "Your appointment", robots: { index: false } };
 
 export default async function ManagePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const [a, settings] = await Promise.all([appointmentByToken(token), getPublicSettings()]);
+  const [a, settings, access] = await Promise.all([appointmentByToken(token), getPublicSettings(), linkAccessState("appointment", token)]);
   if (!a) notFound();
   const tz = settings.booking.timezone;
   const changeable = ["pending", "confirmed"].includes(a.status) && a.starts_at > new Date();
@@ -38,7 +39,7 @@ export default async function ManagePage({ params }: { params: Promise<{ token: 
         {a.open_request && <p className="mt-4 rounded-[var(--radius-control)] bg-cream p-3 text-sm">We received your {a.open_request} request and will reply soon.</p>}
       </div>
       {changeable && !a.open_request && (
-        <ManageActions token={token} insideNotice={hoursUntil < settings.policies.cancellation_notice_hours} noticeHours={settings.policies.cancellation_notice_hours} policy={settings.policies.cancellation_policy} />
+        <ManageActions token={token} insideNotice={hoursUntil < settings.policies.cancellation_notice_hours} noticeHours={settings.policies.cancellation_notice_hours} policy={settings.policies.cancellation_policy} verified={access.verified} maskedEmail={access.maskedEmail} />
       )}
       <p className="mt-8 text-center text-sm text-muted">Questions? {settings.business.phone ? `Call ${settings.business.phone}` : "Contact us"}{settings.business.email ? ` or email ${settings.business.email}` : ""}.</p>
     </div>

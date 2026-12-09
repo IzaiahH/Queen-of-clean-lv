@@ -3,11 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { VerifyGate } from "./VerifyGate";
 
 type Day = { date: string; label: string; slots: { start: string; label: string }[] };
 
-export function ManageActions({ token, insideNotice, noticeHours, policy }: { token: string; insideNotice: boolean; noticeHours: number; policy: string }) {
+export function ManageActions({ token, insideNotice, noticeHours, policy, verified: initiallyVerified, maskedEmail }: { token: string; insideNotice: boolean; noticeHours: number; policy: string; verified: boolean; maskedEmail: string | null }) {
   const router = useRouter();
+  const [verified, setVerified] = useState(initiallyVerified);
   const [mode, setMode] = useState<"none" | "cancel" | "reschedule">("none");
   const [message, setMessage] = useState("");
   const [days, setDays] = useState<Day[] | null>(null);
@@ -37,6 +39,11 @@ export function ManageActions({ token, insideNotice, noticeHours, policy }: { to
       body: JSON.stringify({ kind: mode, requested_start: mode === "reschedule" ? slot : null, message }),
     });
     const data = await res.json().catch(() => ({}));
+    if (data.needs_verification) {
+      setState("idle");
+      setVerified(false);
+      return;
+    }
     if (!res.ok) {
       setState("error");
       setFeedback(data.error ?? "Something went wrong.");
@@ -48,6 +55,12 @@ export function ManageActions({ token, insideNotice, noticeHours, policy }: { to
   }
 
   if (state === "done") return <p className="card mt-6 p-5 text-sm font-semibold" role="status">{feedback}</p>;
+  if (!verified)
+    return (
+      <div className="mt-6">
+        <VerifyGate kind="appointment" token={token} maskedEmail={maskedEmail} onVerified={() => setVerified(true)} />
+      </div>
+    );
 
   const selectedDay = days?.find((d) => d.date === day);
   return (

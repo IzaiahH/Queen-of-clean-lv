@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { VerifyGate } from "./VerifyGate";
 
 type Day = { date: string; label: string; slots: { start: string; label: string }[] };
 
-export function QuoteRespond({ token, status, hasAppointment }: { token: string; status: string; hasAppointment: boolean }) {
+export function QuoteRespond({ token, status, hasAppointment, verified: initiallyVerified, maskedEmail }: { token: string; status: string; hasAppointment: boolean; verified: boolean; maskedEmail: string | null }) {
   const router = useRouter();
+  const [verified, setVerified] = useState(initiallyVerified);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [days, setDays] = useState<Day[] | null>(null);
@@ -26,6 +28,7 @@ export function QuoteRespond({ token, status, hasAppointment }: { token: string;
     setError("");
     const { res, data } = await call({ action: "accept" });
     setBusy(false);
+    if (data.needs_verification) return setVerified(false);
     if (!res.ok) return setError(data.error ?? "Something went wrong");
     router.refresh();
   }
@@ -44,6 +47,7 @@ export function QuoteRespond({ token, status, hasAppointment }: { token: string;
     setError("");
     const { res, data } = await call({ action: "book", slot_start: slot });
     setBusy(false);
+    if (data.needs_verification) return setVerified(false);
     if (!res.ok) {
       setError(data.error ?? "Something went wrong");
       setSlot(null);
@@ -59,6 +63,14 @@ export function QuoteRespond({ token, status, hasAppointment }: { token: string;
         <p className="text-xl font-semibold">Request received — reference {done.reference}</p>
         <p className="mt-1 text-sm text-muted">Your appointment is pending review. We&apos;ll confirm by email.</p>
         <Link href={done.manage_url} className="btn btn-dark mt-4">View my appointment</Link>
+      </div>
+    );
+
+  const canAct = ["sent", "pending_customer"].includes(status) || (status === "accepted" && !hasAppointment);
+  if (canAct && !verified)
+    return (
+      <div className="mt-6">
+        <VerifyGate kind="quote" token={token} maskedEmail={maskedEmail} onVerified={() => setVerified(true)} />
       </div>
     );
 
