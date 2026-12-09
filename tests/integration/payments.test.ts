@@ -223,7 +223,7 @@ describe("card payments (Stripe)", () => {
     const { a } = await book();
     const real = stripe.client.checkout.sessions.retrieve;
     (stripe.client.checkout.sessions as unknown as { retrieve: unknown }).retrieve = async (sid: string) => {
-      const s = (await (real as (id: string) => Promise<Record<string, unknown>>)(sid));
+      const s = (await (real as unknown as (id: string) => Promise<Record<string, unknown>>)(sid));
       return { ...s, payment_intent: { ...(s.payment_intent as object), payment_method: { id: "pm_link", type: "link" } } };
     };
     await payDeposit(a.id);
