@@ -2,7 +2,7 @@ import { z } from "zod";
 import { errorResponse, json, readJson } from "@/lib/server/http";
 import { sendPrivateEmail } from "@/lib/server/email";
 import { codeMatches, currentCode, grantLinkAccess, linkContact, linkTokenHash, maskEmail } from "@/lib/server/link-verify";
-import { clientIpHash, rateLimit } from "@/lib/server/security";
+import { clientIpHash, sha256, withinLimits } from "@/lib/server/security";
 import { loadSettings } from "@/lib/server/settings";
 
 const body = z.discriminatedUnion("action", [
@@ -26,8 +26,18 @@ export async function POST(req: Request) {
     if (!contact.email) return json({ error: `There's no email on file for this ${b.kind === "quote" ? "quote" : "appointment"}.${callUs}` }, 409);
 
     if (b.action === "send") {
-      if (!(await rateLimit(`lvsend:${tokenHash}`, 3, 900)) || !(await rateLimit(`lvsend-ip:${ip}`, 10, 3600)))
-        return json({ error: "A code was sent recently. Please check your email (and spam folder), or wait a few minutes." }, 429);
+      // Anti-spam: one code a minute per link, a few per hour and day per link, per inbox and per
+      // connection. A customer only ever needs one or two; anything more is someone pressing the button.
+      const inbox = sha256(contact.email.toLowerCase());
+      if (!(await withinLimits([
+        [`lvsend-gap:${tokenHash}`, 1, 60],
+        [`lvsend-h:${tokenHash}`, 3, 3600],
+        [`lvsend-d:${tokenHash}`, 5, 86400],
+        [`lvsend-inbox:${inbox}`, 6, 86400],
+        [`lvsend-ip-h:${ip}`, 5, 3600],
+        [`lvsend-ip-d:${ip}`, 15, 86400],
+      ])))
+        return json({ error: "A code was sent recently. Please check your email (and spam folder) before asking for another.", retry_after: 60 }, 429);
       const code = currentCode(b.kind, tokenHash, contact.email);
       const r = await sendPrivateEmail(
         contact.email,
@@ -40,8 +50,13 @@ export async function POST(req: Request) {
       return json({ ok: true, sent_to: maskEmail(contact.email) });
     }
 
-    if (!(await rateLimit(`lvcheck:${tokenHash}`, 8, 900)) || !(await rateLimit(`lvcheck-ip:${ip}`, 20, 3600)))
-      return json({ error: "Too many tries. Please wait 15 minutes and request a new code." }, 429);
+    // Guessing: 5 tries per 15 minutes and 10 a day per link, so a 6-digit code can't be brute-forced.
+    if (!(await withinLimits([
+      [`lvcheck:${tokenHash}`, 5, 900],
+      [`lvcheck-d:${tokenHash}`, 10, 86400],
+      [`lvcheck-ip:${ip}`, 15, 3600],
+    ])))
+      return json({ error: "Too many tries. For your security this link is paused — please wait a while or contact us." }, 429);
     if (!codeMatches(b.kind, tokenHash, contact.email, b.code)) return json({ error: "That code isn't right, or it has expired." }, 400);
     await grantLinkAccess(b.kind, tokenHash);
     return json({ ok: true });

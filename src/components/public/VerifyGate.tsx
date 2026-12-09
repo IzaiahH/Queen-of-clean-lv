@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2, ShieldCheck } from "lucide-react";
 
 /**
@@ -13,6 +13,12 @@ export function VerifyGate({ kind, token, maskedEmail, onVerified }: { kind: "qu
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
 
   async function call(payload: object) {
     const res = await fetch("/api/link-verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, token, ...payload }) });
@@ -24,7 +30,12 @@ export function VerifyGate({ kind, token, maskedEmail, onVerified }: { kind: "qu
     setError("");
     const { res, data } = await call({ action: "send" });
     setBusy(false);
-    if (!res.ok) return setError(data.error ?? "Something went wrong.");
+    if (!res.ok) {
+      if (data.retry_after) setWait(data.retry_after);
+      return setError(data.error ?? "Something went wrong.");
+    }
+    setWait(60);
+    setCode("");
     setSentTo(data.sent_to ?? maskedEmail);
     setStage("code");
   }
@@ -61,7 +72,7 @@ export function VerifyGate({ kind, token, maskedEmail, onVerified }: { kind: "qu
           {error && <p className="field-error mt-2" role="alert">{error}</p>}
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button type="submit" className="btn btn-primary" disabled={busy || code.length !== 6}>{busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null} Confirm</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={send} disabled={busy}>Send a new code</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={send} disabled={busy || wait > 0}>{wait > 0 ? `Send a new code in ${wait}s` : "Send a new code"}</button>
           </div>
         </form>
       )}

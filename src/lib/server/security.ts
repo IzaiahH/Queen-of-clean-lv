@@ -59,3 +59,9 @@ export async function rateLimit(bucket: string, limit: number, windowSeconds: nu
   if (Math.random() < 0.02) await sql`delete from rate_limits where window_start < now() - interval '1 day'`;
   return row.count <= limit;
 }
+
+/** Every rule must pass (bucket, max requests, window in seconds). Stops at the first one that fails. */
+export async function withinLimits(rules: [bucket: string, limit: number, windowSeconds: number][]): Promise<boolean> {
+  for (const [bucket, limit, windowSeconds] of rules) if (!(await rateLimit(bucket, limit, windowSeconds))) return false;
+  return true;
+}
